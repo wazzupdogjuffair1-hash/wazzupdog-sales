@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function role() { return request.auth.token.email.split('@')[0]; }
+    function isAdmin() { return signedIn() && role() == 'admin'; }
+    function isStaff() { return signedIn() && (role() == 'juffair' || role() == 'hamala'); }
+    function isAsst() { return signedIn() && role() == 'assistant'; }
+    function hasPerms() { return exists(/databases/$(database)/documents/app/perms); }
+    function pdoc() { return get(/databases/$(database)/documents/app/perms).data.assistant; }
+    // صلاحية المساعد (تحددها من الإعدادات > صلاحيات المساعد)
+    function ap(k) { return isAsst() && hasPerms() && pdoc()[k] == true; }
+    function abr(b) { return isAsst() && hasPerms() && (pdoc().branches == 'all' || pdoc().branches == b); }
+
+    // الإعدادات: قراءة للجميع (اسم/شعار الموقع لشاشة الدخول). الكتابة للمدير، والمساعد إن سُمح له بالإعدادات
+    match /app/{d} {
+      allow read: if d == 'config' || signedIn();
+      allow write: if isAdmin() || (d == 'config' && ap('settings'));
+    }
+
+    // المبيعات اليومية
+    match /sales/{id} {
+      allow read: if signedIn();
+      allow create: if isAdmin()
+        || (isStaff() && request.resource.data.branch == role() && request.resource.data.by == role())
+        || (ap('enter') && abr(request.resource.data.branch));
+      // الموظف: فرعه فقط وخلال ساعة من أول تسجيل. المساعد: حسب الصلاحية والفرع
+      allow update: if isAdmin()
+        || (isStaff() && resource.data.branch == role() && resource.data.by == role()
+            && request.resource.data.branch == role()
+            && request.resource.data.ts == resource.data.ts
+            && request.time.toMillis() < resource.data.ts + 3600000)
+        || (ap('edit') && abr(resource.data.branch) && abr(request.resource.data.branch));
+      allow delete: if isAdmin() || (ap('del') && abr(resource.data.branch));
+    }
+
+    // نسخ السجلات القديمة (تُنشأ تلقائياً عند كل تعديل)
+    match /history/{id} {
+      allow read: if isAdmin() || ap('edit');
+      allow create: if signedIn() && role() != 'viewer';
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // سلة المحذوفات
+    match /trash/{id} {
+      allow read, write: if isAdmin() || ap('del');
+    }
+  }
+}
