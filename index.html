@@ -155,6 +155,7 @@ Object.assign(L,{tCmp:['مقارنة الشركات','Compare'],cmpT:['مقار�
 permanent:['دائم','Permanent'],hrs:['ساعة','h'],days2:['يوم','d'],keepTo:['يبقى حتى','Keeps until'],unlock:['فتح التعديل لموظفي','Unlock editing for'],lockedNow:['مغلق (الوضع الافتراضي)','Closed (default)'],lockM:['إغلاق الأشهر (بعد الإغلاق لا يعدّل إلا المدير)','Close months (only the manager can edit afterwards)'],lock:['إغلاق','Close'],mLocked:['هذا الشهر مغلق، التعديل للمدير فقط','This month is closed – manager only'],target:['الهدف الشهري (الصافي)','Monthly target (net)'],proj:['التوقع لنهاية الشهر','Projected month-end'],bkRem:['مرّ أكثر من 30 يوماً على آخر نسخة احتياطية','More than 30 days since your last backup'],tempP:['صلاحيات مؤقتة: اختر المدة عند تفعيل الصلاحية','Temporary access: choose a duration when enabling a permission']});
 
 Object.assign(L,{pickDays:['أيام معينة (اختر الأيام)','Specific days (pick days)'],clr:['مسح','Clear']});
+Object.assign(L,{yourName:['اسمك','Your name'],nameWhy:['هذا الحساب يستخدمه أكثر من شخص. اكتب اسمك ليظهر للمدير (اختياري).','This account is shared. Enter your name so the manager can see who is using it (optional).'],name:['الاسم','Name'],skip:['تخطي','Skip'],noName:['بدون اسم','No name'],rulesHint:['تعذّر تحديث حالة الاتصال: انشر قواعد Firebase الجديدة','Could not update online status: publish the new Firebase rules'],sessions:['جلسة','session']});
 let lang='ar',dir='rtl',theme='';
 try{lang=localStorage.getItem('wd_l')||'ar';dir=localStorage.getItem('wd_d')||(lang==='ar'?'rtl':'ltr');theme=localStorage.getItem('wd_t2')||''}catch(e){}
 const t=k=>(L[k]||[k,k])[lang==='ar'?0:1];
@@ -188,18 +189,18 @@ const logoH=()=>cfg.logo?`<img src="${esc(cfg.logo)}" alt="">`:'<span class="log
 const tools=()=>`<button class="g ic" data-a="lang">🌐 ${lang==='ar'?'EN':'ع'}</button><button class="g ic" data-a="dir">⇄</button><button class="g ic" data-a="zm" title="${t('zoom')}">🔍</button><button class="g ic" data-a="th" title="${t('thm')}">${theme===''?'🌓':theme==='light'?'☀️':'🌙'}</button>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='lang'){lang=lang==='ar'?'en':'ar';dir=lang==='ar'?'rtl':'ltr'}else if(a==='dir')dir=dir==='rtl'?'ltr':'rtl';else if(a==='th')theme=theme===''?'light':theme==='light'?'dark':'';
- else if(a==='zm'){zm=zm===''?'1':zm==='1'?'1.15':zm==='1.15'?'1.3':'';toast('🔍 '+(zm||'auto'))}else if(a==='who'){showOnline();return}else if(a==='fnt'){fontDialog();return}else if(a==='pw'){pwDialog();return}else if(a==='out'){signOut(fbAuth);return}
+ else if(a==='zm'){zm=zm===''?'1':zm==='1'?'1.15':zm==='1.15'?'1.3':'';toast('🔍 '+(zm||'auto'))}else if(a==='who'){showOnline();return}else if(a==='nm'){nameDialog();return}else if(a==='fnt'){fontDialog();return}else if(a==='pw'){pwDialog();return}else if(a==='out'){signOut(fbAuth);return}
  apply();route()});
 
-let unsubS=null,unsubP=null,authReady=false;
-function startData(){if(unsubS)return;unsubP=DB.collection('app').doc('perms').onSnapshot(s=>{if(s.exists){PX=s.data();PRM=Object.assign({},PRMD,PX.assistant||{});if(S.role==='assistant'&&$('#tab'))shell()}else if(S.role==='admin')DB.collection('app').doc('perms').set({assistant:PRMD}).catch(()=>{})},()=>{});unsubS=DB.collection('sales').onSnapshot(q=>{sales={};q.docs.forEach(d=>sales[d.id]=d.data());if(S.role&&['home','insights','compare','records','report'].includes(S.tab))renderTab()},()=>toast(t('fail')))}
+let unsubS=null,unsubP=null,unsubPr=null,authReady=false;
+function startData(){if(unsubS)return;if(S.role==='admin')unsubPr=DB.collection('presence').onSnapshot(q=>{PRS=q.docs.map(x=>x.data());const b=document.querySelector('[data-a=who]');if(b)b.textContent='👥'+onN()},()=>{});unsubP=DB.collection('app').doc('perms').onSnapshot(s=>{if(s.exists){PX=s.data();PRM=Object.assign({},PRMD,PX.assistant||{});if(S.role==='assistant'&&$('#tab'))shell()}else if(S.role==='admin')DB.collection('app').doc('perms').set({assistant:PRMD}).catch(()=>{})},()=>{});unsubS=DB.collection('sales').onSnapshot(q=>{sales={};q.docs.forEach(d=>sales[d.id]=d.data());if(S.role&&['home','insights','compare','records','report'].includes(S.tab))renderTab()},()=>toast(t('fail')))}
 function init(){
  A.innerHTML=`<div class="login"><div class="logo">🌭</div><p>${t('ldg')}</p></div>`;
  db=DB;cfgRef=db.collection('app').doc('config');col=db.collection('sales');
  cfgRef.onSnapshot(s=>{if(s.exists)cfg=Object.assign({},DEF,s.data());norm();theme$();if(!S.role&&authReady)route()},()=>{});
  onAuthStateChanged(fbAuth,u=>{authReady=true;
-  if(u){const r=(u.email||'').split('@')[0];if(!ROLES.includes(r)){signOut(fbAuth);return}S.role=r;S.tab=['admin','assistant','viewer'].includes(r)?'home':'entry';startData();beat(true);shell()}
-  else{S.role=null;S.logged=0;if(unsubS){unsubS();unsubS=null}if(unsubP){unsubP();unsubP=null}sales={};route()}});
+  if(u){const r=(u.email||'').split('@')[0];if(!ROLES.includes(r)){signOut(fbAuth);return}S.role=r;S.tab=['admin','assistant','viewer'].includes(r)?'home':'entry';startData();beat(true);shell();if(['viewer','juffair','hamala','assistant'].includes(r)&&needName())setTimeout(nameDialog,700)}
+  else{S.role=null;S.logged=0;if(unsubS){unsubS();unsubS=null}if(unsubP){unsubP();unsubP=null}if(unsubPr){unsubPr();unsubPr=null;PRS=[]}sales={};route()}});
 }
 const route=()=>{norm();S.role?shell():loginView()};
 function loginView(){
@@ -219,7 +220,7 @@ function shell(){
  tabs.push(['records',t('tRec')],['report',t('tRep')]);
  if(r==='admin')tabs.push(['activity',t('tAct')]);if(can('settings'))tabs.push(['settings',t('tSet')]);
  if(!tabs.find(x=>x[0]===S.tab))S.tab=tabs[0][0];
- A.innerHTML=`<header><div class="hl">${logoH()}<div><h1>${esc(cfg.name)}</h1><small>${RN(r)}</small></div></div><div class="ht">${tools()}${r==='admin'?`<button class="g ic" data-a="who" title="${t('whoT')}">👥</button><button class="g ic" data-a="fnt" title="${t('fonts')}">Aa</button><button class="g ic" data-a="pw" title="${t('chPw')}">🔑</button>`:''}<button class="g ic" data-a="out">⎋ ${t('out')}</button></div></header>
+ A.innerHTML=`<header><div class="hl">${logoH()}<div><h1>${esc(cfg.name)}</h1><small data-a="nm" style="cursor:pointer">${RN(r)}${MYN()?' · '+esc(MYN()):''}</small></div></div><div class="ht">${tools()}${r==='admin'?`<button class="g ic" data-a="who" title="${t('whoT')}">👥${onN()}</button><button class="g ic" data-a="fnt" title="${t('fonts')}">Aa</button><button class="g ic" data-a="pw" title="${t('chPw')}">🔑</button>`:''}<button class="g ic" data-a="out">⎋ ${t('out')}</button></div></header>
  <div class="wrap"><nav>${tabs.map(x=>`<button class="${S.tab===x[0]?'':'g'}" data-t="${x[0]}">${x[1]}</button>`).join('')}</nav><div id="tab"></div></div>`;
  document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;S.pre=null;shell()});
  renderTab();
@@ -280,7 +281,7 @@ function entryView(){
   if(bad.length){if(manual){all().forEach(i=>i.classList.toggle('bad',bad.includes(i)));er('invalid');bad[0].scrollIntoView({block:'center'});bad[0].focus()}return}
   if(!okRec(old)){er(lk($('#ed').value)||(old&&lk(old.date))?'mLocked':'locked');return}
   const pm={},sv={};cfg.pms.forEach(p=>pm[p.id]=v('pm_'+p.id));cfg.svs.forEach(p=>sv[p.id]=v('sv_'+p.id));
-  const rec={branch:b,date:d,cashier:$('#ec').value.trim(),orders:v('eo'),gross:v('eg'),disc:v('edi'),payout:v('epo'),net:v('en'),vat:v('ev'),avgo:N($('#ea').value),pm,pn:ded().o,sv,by:old?old.by:r,ts:old?old.ts:Date.now(),up:Date.now(),ub:r};
+  const rec={branch:b,date:d,cashier:$('#ec').value.trim(),orders:v('eo'),gross:v('eg'),disc:v('edi'),payout:v('epo'),net:v('en'),vat:v('ev'),avgo:N($('#ea').value),pm,pn:ded().o,sv,by:old?old.by:r,ts:old?old.ts:Date.now(),up:Date.now(),ub:r,un:MYN()};
   busy=true;setSt('asSaving');
   try{if(old)db.collection('history').doc(id+'_'+(old.up||old.ts||0)).set(old).catch(()=>{});await col.doc(id).set(rec);sales[id]=rec;chip(rec);setSt('asSaved',' '+hm(rec.up));logAct(old?'edit':'create',rec);if(manual)toast(t('saved'))}catch(e){setSt('fail')}
   busy=false;
@@ -344,25 +345,38 @@ function fontDialog(){
  document.body.appendChild(d);d.querySelector('#fc').onclick=()=>d.remove();
  d.querySelectorAll('[data-f]').forEach(b=>b.onclick=async()=>{cfg.font=b.dataset.f;applyFont();try{await cfgRef.set(cfg);toast(t('saved'))}catch(e){toast(t('fail'))}d.remove()})}
 const LAST={},dev=()=>/Mobi|Android|iPhone/i.test(navigator.userAgent)?'📱':'💻';
-function logAct(type,rec){try{const k=type+(rec.branch||'')+(rec.date||'');if(type==='edit'&&LAST[k]&&Date.now()-LAST[k]<6e5)return;LAST[k]=Date.now();DB.collection('logs').doc(Date.now()+'_'+S.role).set({t:Date.now(),who:S.role,type,key:(rec.branch||'')+'_'+(rec.date||''),branch:rec.branch||'',date:rec.date||'',net:rec.net||0}).catch(()=>{})}catch(e){}}
-function beat(first){if(!S.role)return;try{DB.collection('presence').doc(S.role).set({t:Date.now(),dev:dev()}).catch(()=>{});if(first&&!S.logged){S.logged=1;DB.collection('logs').doc(Date.now()+'_'+S.role).set({t:Date.now(),who:S.role,type:'login',dev:dev()}).catch(()=>{})}}catch(e){}}
+let PRS=[];
+const uaShort=()=>{const u=navigator.userAgent,os=/iPhone|iPad/.test(u)?'iOS':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':/Linux/.test(u)?'Linux':'?',br=/Edg\//.test(u)?'Edge':/OPR\//.test(u)?'Opera':/Chrome\//.test(u)?'Chrome':/Firefox\//.test(u)?'Firefox':/Safari\//.test(u)?'Safari':'Browser';return os+' · '+br};
+const SID=(()=>{try{let v=localStorage.getItem('wd_sid');if(!v){v=Math.random().toString(36).slice(2,8);localStorage.setItem('wd_sid',v)}return v}catch(e){return Math.random().toString(36).slice(2,8)}})();
+const MYN=()=>{try{const v=localStorage.getItem('wd_nm_'+S.role);return v&&v!=='-'?v:''}catch(e){return ''}};
+const needName=()=>{try{return !localStorage.getItem('wd_nm_'+S.role)}catch(e){return false}};
+const onN=()=>{const n=PRS.filter(p=>Date.now()-p.t<150000).length;return n?' '+n:''};
+setInterval(()=>{const b=document.querySelector('[data-a=who]');if(b)b.textContent='👥'+onN()},30000);
+function nameDialog(){
+ const d=document.createElement('div');d.className='md';
+ d.innerHTML=`<div class="card" style="max-width:360px;width:100%"><h2>👤 ${t('yourName')}</h2><p class="mu" style="font-size:13px">${t('nameWhy')}</p><label>${t('name')}<input id="nmi" value="${esc(MYN())}" maxlength="30"></label><div class="row"><button id="nms">${t('save')}</button><button class="g" id="nmk">${t('skip')}</button></div></div>`;
+ document.body.appendChild(d);
+ d.querySelector('#nms').onclick=()=>{const v=d.querySelector('#nmi').value.trim();try{localStorage.setItem('wd_nm_'+S.role,v||'-')}catch(e){}d.remove();beat(false);shell()};
+ d.querySelector('#nmk').onclick=()=>{try{if(!localStorage.getItem('wd_nm_'+S.role))localStorage.setItem('wd_nm_'+S.role,'-')}catch(e){}d.remove()}}
+function logAct(type,rec){try{const k=type+(rec.branch||'')+(rec.date||'');if(type==='edit'&&LAST[k]&&Date.now()-LAST[k]<6e5)return;LAST[k]=Date.now();DB.collection('logs').doc(Date.now()+'_'+S.role).set({t:Date.now(),who:S.role,type,key:(rec.branch||'')+'_'+(rec.date||''),branch:rec.branch||'',date:rec.date||'',net:rec.net||0,nm:MYN(),sid:SID}).catch(()=>{})}catch(e){}}
+function beat(first){if(!S.role)return;try{DB.collection('presence').doc(S.role+'__'+SID).set({t:Date.now(),role:S.role,sid:SID,dev:dev(),ua:uaShort(),nm:MYN()}).catch(()=>{if(S.role==='admin'&&!S.pe){S.pe=1;toast('⚠ '+t('rulesHint'))}});if(first&&!S.logged){S.logged=1;DB.collection('logs').doc(Date.now()+'_'+S.role).set({t:Date.now(),who:S.role,type:'login',dev:dev(),ua:uaShort(),nm:MYN(),sid:SID}).catch(()=>{})}}catch(e){}}
 setInterval(()=>{if(S.role&&!document.hidden)beat(false)},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)beat(false)});
 setInterval(()=>{if(S.role==='assistant'){const sg=['enter','edit','del','settings'].map(can).join();if(S.psg!==undefined&&sg!==S.psg)shell();S.psg=sg}},30000);
 const locked=d=>!!(PX.lockedMonths||[]).includes((d||'').slice(0,7));
 async function savePerms(nx){try{await db.collection('app').doc('perms').set(nx);PX=nx;PRM=Object.assign({},PRMD,nx.assistant||{});toast(t('saved'));if(S.tab==='settings')settingsView()}catch(e){toast(t('fail'))}}
 async function backupNow(){const c=Object.assign({},cfg);delete c.h;try{await dl({filename:'wazzup-backup-'+today()+'.json',data:JSON.stringify({config:c,sales},null,1)});try{localStorage.setItem('wd_bk',String(Date.now()))}catch(e){}toast(t('saved'))}catch(e){toast(t('xf'))}}
 const needBk=()=>{let b=0;try{b=+localStorage.getItem('wd_bk')||0}catch(e){}return Date.now()-b>30*864e5};
-async function showOnline(){
- let pq={docs:[]},lq={docs:[]};try{[pq,lq]=await Promise.all([DB.collection('presence').get(),DB.collection('logs').recent(300)])}catch(e){}
- const pr={},ll={};pq.docs.forEach(x=>pr[x.id]=x.data());lq.docs.forEach(x=>{const v=x.data();if(v.type==='login'&&!ll[v.who])ll[v.who]=v});
+function showOnline(){
  const now=Date.now(),d=document.createElement('div');d.className='md';
- d.innerHTML=`<div class="card" style="max-width:460px;width:100%"><h2>👥 ${t('whoT')}</h2>${ROLES.map(r=>{const p=pr[r]||{},on=p.t&&now-p.t<150000;return `<div class="row" style="border-bottom:1px dashed var(--bd);padding:6px 0"><span style="color:${on?'var(--ok)':'var(--mu)'};font-size:18px">●</span><b style="min-width:110px">${esc(RN(r))}</b><span>${on?t('online'):(p.t?t('lastSeen')+' '+new Date(p.t).toLocaleString():'–')} ${p.dev||''}</span><span class="mu" style="font-size:12px">${ll[r]?t('lastLogin')+' '+new Date(ll[r].t).toLocaleString():''}</span></div>`}).join('')}<div class="row"><button class="g" id="oc">${t('close')}</button></div></div>`;
+ const body=()=>ROLES.map(r=>{const ss=PRS.filter(p=>p.role===r&&now-p.t<7*864e5).sort((u,v)=>v.t-u.t),on=ss.filter(p=>now-p.t<150000).length;
+  return `<div style="border-bottom:1px dashed var(--bd);padding:8px 0"><div class="row" style="margin:0"><span style="color:${on?'var(--ok)':'var(--mu)'};font-size:18px">●</span><b>${esc(RN(r))}</b><span class="bg ${on?'u':'n'}">${on} ${t('online')}</span></div>${ss.map(p=>`<div class="mu" style="font-size:13px;padding-inline-start:26px">${now-p.t<150000?'🟢':'⚪'} <b>${esc(p.nm||t('noName'))}</b> · ${p.dev||''} ${esc(p.ua||'')} · ${now-p.t<150000?t('online'):t('lastSeen')+' '+new Date(p.t).toLocaleString()}</div>`).join('')}</div>`}).join('');
+ d.innerHTML=`<div class="card" style="max-width:480px;width:100%;max-height:85vh;overflow:auto"><h2>👥 ${t('whoT')}</h2>${body()}<div class="row"><button class="g" id="oc">${t('close')}</button></div></div>`;
  document.body.appendChild(d);d.querySelector('#oc').onclick=()=>d.remove()}
 async function activityView(){
  $('#tab').innerHTML=`<div class="card"><h2>${t('tAct')}</h2><div class="grid" style="margin-bottom:10px"><label>${t('type')}<select id="at"><option value="">${t('all')}</option>${['login','create','edit','delete','restore'].map(x=>`<option value="${x}">${t('a_'+x)}</option>`).join('')}</select></label></div><div class="tw" id="al">…</div></div>`;
  let all=[];try{const q=await DB.collection('logs').recent(200);all=q.docs.map(x=>x.data())}catch(e){}
  if(!$('#at'))return;
- const draw=()=>{const f=$('#at').value,l=all.filter(x=>!f||x.type===f);$('#al').innerHTML=l.length?`<table><thead><tr><th>${t('time')}</th><th>${t('acct')}</th><th>${t('type')}</th><th>${t('branch')}</th><th>${t('date')}</th><th>${t('net')}</th></tr></thead><tbody>${l.map(x=>`<tr><td>${new Date(x.t).toLocaleString()}</td><td>${esc(RN(x.who))}</td><td>${t('a_'+x.type)}${x.dev?' '+x.dev:''}</td><td>${x.branch?BR(x.branch):''}</td><td>${x.date||''}</td><td>${x.date?f3(x.net):''}</td></tr>`).join('')}</tbody></table>`:`<p>${t('noRec')}</p>`};
+ const draw=()=>{const f=$('#at').value,l=all.filter(x=>!f||x.type===f);$('#al').innerHTML=l.length?`<table><thead><tr><th>${t('time')}</th><th>${t('acct')}</th><th>${t('type')}</th><th>${t('branch')}</th><th>${t('date')}</th><th>${t('net')}</th></tr></thead><tbody>${l.map(x=>`<tr><td>${new Date(x.t).toLocaleString()}</td><td>${esc(RN(x.who))}${x.nm?' ('+esc(x.nm)+')':''}</td><td>${t('a_'+x.type)}${x.dev?' '+x.dev:''}${x.ua?' <small class="mu">'+esc(x.ua)+'</small>':''}</td><td>${x.branch?BR(x.branch):''}</td><td>${x.date||''}</td><td>${x.date?f3(x.net):''}</td></tr>`).join('')}</tbody></table>`:`<p>${t('noRec')}</p>`};
  $('#at').onchange=draw;draw();
 }
 function compareView(){
@@ -458,7 +472,7 @@ function showRep(y){const tx=repText(y),d=document.createElement('div');d.classN
 function recordsView(){
  $('#tab').innerHTML=`<div class="card"><h2>${t('tRec')}</h2>${filt()}<div class="tw" id="rt"></div></div>`;
  const draw=()=>{getF();const l=sel(),x=agg(l),ad=S.role==='admin'||S.role==='assistant',ce=can('edit'),cd=can('del'),rce=y=>ce&&(S.role==='admin'||!locked(y.date)),rcd=y=>cd&&(S.role==='admin'||!locked(y.date)),pm=cfg.pms,sv=cfg.svs,c=n=>`<td>${f3(n)}</td>`;
-  $('#rt').innerHTML=l.length?`<table><thead><tr><th>${t('date')}</th><th>${t('branch')}</th>${ad?`<th>${t('time')}</th>`:''}<th>${t('cashier')}</th><th>${t('orders')}</th><th>${t('avgO')}</th><th>${t('gross')}</th><th>${t('disc')}</th><th>Payout</th><th>${t('net')}</th><th>VAT</th>${pm.map(p=>`<th>${esc(p.n)}</th>`).join('')}${sv.map(p=>`<th>${esc(p.n)}</th>`).join('')}<th></th></tr></thead><tbody>${l.map(y=>`<tr><td>${y.date}</td><td>${BR(y.branch)}</td>${ad?`<td>${y.ts?hm(y.ts):'–'}${y.up&&(y.up-y.ts>6e4||(y.ub&&y.ub!==y.by))?` <small>✎${hm(y.up)}${y.ub?' '+esc(RN(y.ub)):''}</small>`:''}</td>`:''}<td>${esc(y.cashier)}</td><td>${y.orders}</td>${c(y.orders?y.gross/y.orders:0)}${c(y.gross)}${c(y.disc)}${c(y.payout)}${c(y.net)}${c(y.vat)}${pm.map(p=>c((y.pn||y.pm||{})[p.id])).join('')}${sv.map(p=>c((y.sv||{})[p.id])).join('')}<td><button class="s g" data-v="${y.branch}_${y.date}">📄</button>${rce(y)?` <button class="s g" data-e="${y.branch}_${y.date}">${t('edit')}</button>`:''}${rcd(y)?` <button class="s d" data-x="${y.branch}_${y.date}">${t('del')}</button>`:''}${rce(y)?` <button class="s g" data-h="${y.branch}_${y.date}">🕘</button>`:''}</td></tr>`).join('')}</tbody><tfoot><tr><td>${t('total')}</td><td></td>${ad?'<td></td>':''}<td></td><td>${x.o}</td>${c(x.o?x.g/x.o:0)}${c(x.g)}${c(x.d)}${c(x.p)}${c(x.net)}${c(x.v)}${pm.map(p=>c(x.pm[p.id])).join('')}${sv.map(p=>c(x.sv[p.id])).join('')}<td></td></tr></tfoot></table>`:`<p>${t('noRec')}</p>`;
+  $('#rt').innerHTML=l.length?`<table><thead><tr><th>${t('date')}</th><th>${t('branch')}</th>${ad?`<th>${t('time')}</th>`:''}<th>${t('cashier')}</th><th>${t('orders')}</th><th>${t('avgO')}</th><th>${t('gross')}</th><th>${t('disc')}</th><th>Payout</th><th>${t('net')}</th><th>VAT</th>${pm.map(p=>`<th>${esc(p.n)}</th>`).join('')}${sv.map(p=>`<th>${esc(p.n)}</th>`).join('')}<th></th></tr></thead><tbody>${l.map(y=>`<tr><td>${y.date}</td><td>${BR(y.branch)}</td>${ad?`<td>${y.ts?hm(y.ts):'–'}${y.up&&(y.up-y.ts>6e4||(y.ub&&y.ub!==y.by))?` <small>✎${hm(y.up)}${y.ub?' '+esc(RN(y.ub))+(y.un?' ('+esc(y.un)+')':''):''}</small>`:''}</td>`:''}<td>${esc(y.cashier)}</td><td>${y.orders}</td>${c(y.orders?y.gross/y.orders:0)}${c(y.gross)}${c(y.disc)}${c(y.payout)}${c(y.net)}${c(y.vat)}${pm.map(p=>c((y.pn||y.pm||{})[p.id])).join('')}${sv.map(p=>c((y.sv||{})[p.id])).join('')}<td><button class="s g" data-v="${y.branch}_${y.date}">📄</button>${rce(y)?` <button class="s g" data-e="${y.branch}_${y.date}">${t('edit')}</button>`:''}${rcd(y)?` <button class="s d" data-x="${y.branch}_${y.date}">${t('del')}</button>`:''}${rce(y)?` <button class="s g" data-h="${y.branch}_${y.date}">🕘</button>`:''}</td></tr>`).join('')}</tbody><tfoot><tr><td>${t('total')}</td><td></td>${ad?'<td></td>':''}<td></td><td>${x.o}</td>${c(x.o?x.g/x.o:0)}${c(x.g)}${c(x.d)}${c(x.p)}${c(x.net)}${c(x.v)}${pm.map(p=>c(x.pm[p.id])).join('')}${sv.map(p=>c(x.sv[p.id])).join('')}<td></td></tr></tfoot></table>`:`<p>${t('noRec')}</p>`;
   document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>showRep(sales[b.dataset.v]));
   document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>showHist(b.dataset.h));
   document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const y=sales[b.dataset.e];S.pre={branch:y.branch,date:y.date};S.tab='entry';shell()});
